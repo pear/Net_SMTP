@@ -43,6 +43,11 @@ $tests = array(
     "xxx\n."            => "xxx\r\n..",
     "xxx\n.\nxxx"       => "xxx\r\n..\r\nxxx",
     "xxx.\n.xxx"        => "xxx.\r\n..xxx",
+    "xxx\r."            => "xxx\r\n..",
+    "xxx\r.\rxxx"       => "xxx\r\n..\r\nxxx",
+    "xxx\r\n.\rxxx"     => "xxx\r\n..\r\nxxx",
+    "xxx\r.\r\nxxx"     => "xxx\r\n..\r\nxxx",
+    "xxx\r.\r.\rxxx"    => "xxx\r\n..\r\n..\r\nxxx",
 );
 
 function literal($x)
