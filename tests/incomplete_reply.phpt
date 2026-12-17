@@ -85,6 +85,57 @@ echo smtp_result($smtp->rset()), "\n";
 echo smtp_result($smtp->command('NOOP', 250)), "\n";
 var_dump(PEAR::isError($smtp->command('VRFY postmaster', 250)));
 
+/* Sleep until the given part of a second has passed, so that a timeout
+ * counted in whole seconds would show. */
+function wait_for_second_fraction($fraction)
+{
+    $now = microtime(true);
+    usleep((int) (fmod($fraction - fmod($now, 1) + 1, 1) * 1000000));
+}
+
+echo "Reply that comes after a timeout shorter than a second\n";
+$smtp = smtp_server_start(array(
+    array('EHLO localhost', "250-localhost\r\n250 X-FIRST"),
+    array('NOOP', array('', "250 Late OK\r\n")),
+    array(false, null),
+));
+$smtp->connect();
+$smtp->setTimeout(0, 300000);
+wait_for_second_fraction(0.05);
+echo smtp_result($smtp->command('NOOP', 250)), "\n";
+
+echo "Read that gives up just before the timeout\n";
+$smtp = smtp_server_start(array(
+    array('EHLO localhost', "250-localhost\r\n250 X-FIRST"),
+    array('NOOP', $late),
+    array(false, null),
+));
+$smtp->connect();
+$smtp->setTimeout(0, 500999);
+$start = microtime(true);
+echo smtp_result($smtp->command('NOOP', 250)), "\n";
+var_dump(microtime(true) - $start < 0.8);
+
+echo "Line that ends after the timeout\n";
+$smtp = smtp_server_start(array(
+    array('EHLO localhost', "250-localhost\r\n250 X-FIRST"),
+    array('NOOP', array('', '250 ', "Late OK\r\n")),
+    array(false, null),
+), false, 1);
+$smtp->connect();
+echo smtp_result($smtp->command('NOOP', 250)), "\n";
+
+echo "No timeout set, PHP's own read timeout passes\n";
+$default = ini_set('default_socket_timeout', 1);
+$smtp = smtp_server_start(array(
+    array('EHLO localhost', "250-localhost\r\n250 X-FIRST"),
+    array('NOOP', array('', '', "250 OK\r\n")),
+), false, 0);
+$smtp->connect();
+echo smtp_result($smtp->command('NOOP', 250)), "\n";
+$smtp->disconnect();
+ini_set('default_socket_timeout', $default);
+
 echo "Reply that comes later, non-blocking socket\n";
 class Net_SMTP_Nonblocking extends Net_SMTP
 {
@@ -95,10 +146,11 @@ class Net_SMTP_Nonblocking extends Net_SMTP
 }
 $smtp = smtp_server_start(array(
     array('EHLO localhost', "250-localhost\r\n250 X-FIRST"),
-    array('NOOP', array('', "250 OK\r\n")),
-), false, 3, 'Net_SMTP_Nonblocking');
+    array('NOOP', array('', '', "250 OK\r\n")),
+), false, 2, 'Net_SMTP_Nonblocking');
 $smtp->connect();
 $smtp->setBlocking(false);
+wait_for_second_fraction(0.7);
 echo smtp_result($smtp->command('NOOP', 250)), "\n";
 $smtp->setBlocking(true);
 $smtp->disconnect();
@@ -125,5 +177,14 @@ First reply of a group comes after the timeout
 true
 Invalid response code received from server (-1)
 bool(true)
+Reply that comes after a timeout shorter than a second
+Invalid response code received from server (-1)
+Read that gives up just before the timeout
+Invalid response code received from server (-1)
+bool(true)
+Line that ends after the timeout
+Invalid response code received from server (-1)
+No timeout set, PHP's own read timeout passes
+true
 Reply that comes later, non-blocking socket
 true

@@ -424,10 +424,20 @@ class Net_SMTP
     {
         $line     = '';
         $timeout  = $this->socket->timeout;
-        $deadline = time() + $timeout;
+        $deadline = microtime(true) + $timeout;
 
-        while (!$this->socket->eof() && (!$timeout || time() < $deadline)) {
+        while (!$this->socket->eof()) {
             $line .= $this->socket->gets($this->socket->lineLength);
+
+            /* A blocking read may give up a moment before the deadline,
+             * or come back after it. */
+            if ($timeout) {
+                $status = $this->socket->getStatus();
+                if ($status['timed_out'] || microtime(true) >= $deadline) {
+                    return false;
+                }
+            }
+
             if (substr($line, -1) === "\n") {
                 return rtrim($line, "\r\n");
             }
