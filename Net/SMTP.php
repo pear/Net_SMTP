@@ -392,6 +392,13 @@ class Net_SMTP
                     break;
                 }
             }
+
+            /* A reply that comes later would be taken for the reply to
+             * the next command. */
+            if ($this->code === -1) {
+                $this->socket->disconnect();
+                break;
+            }
         }
 
         $this->pipelined_commands = 0;

@@ -34,6 +34,16 @@ $smtp = smtp_server_start(array(
 $smtp->connect();
 echo smtp_result($smtp->command('NOOP', 250)), "\n";
 
+echo "Line that is not a reply\n";
+$smtp = smtp_server_start(array(
+    array('EHLO localhost', "250-localhost\r\n250 X-FIRST"),
+    array('NOOP', 'ok'),
+    array(false, null),
+));
+$smtp->connect();
+echo smtp_result($smtp->command('NOOP', 250)), "\n";
+var_dump(PEAR::isError($smtp->command('VRFY postmaster', 250)));
+
 echo "Line of several reads that does not end within the timeout\n";
 $piece = str_repeat('x', 1023);
 $smtp = smtp_server_start(array(
@@ -43,6 +53,37 @@ $smtp = smtp_server_start(array(
 ), false, 2);
 $smtp->connect();
 echo smtp_result($smtp->command('NOOP', 250)), "\n";
+
+echo "Reply that comes after the timeout\n";
+$late = array('', '', "250 Late OK\r\n");
+$smtp = smtp_server_start(array(
+    array('EHLO localhost', "250-localhost\r\n250 X-FIRST"),
+    array('NOOP', $late),
+    array(false, null),
+), false, 1);
+$smtp->connect();
+echo smtp_result($smtp->command('NOOP', 250)), "\n";
+var_dump(PEAR::isError($smtp->command('VRFY postmaster', 250)));
+$next = smtp_server_start(array(
+    array('EHLO localhost', "250-localhost\r\n250 X-FIRST"),
+    array('NOOP', '250 OK'),
+));
+$smtp->port = $next->port;
+echo smtp_result($smtp->connect()), "\n";
+echo smtp_result($smtp->command('NOOP', 250)), "\n";
+$smtp->disconnect();
+
+echo "First reply of a group comes after the timeout\n";
+$smtp = smtp_server_start(array(
+    array('EHLO localhost', "250-localhost\r\n250 PIPELINING"),
+    array('RSET', $late),
+    array('NOOP', array()),
+    array(false, null),
+), true, 1);
+$smtp->connect();
+echo smtp_result($smtp->rset()), "\n";
+echo smtp_result($smtp->command('NOOP', 250)), "\n";
+var_dump(PEAR::isError($smtp->command('VRFY postmaster', 250)));
 
 echo "Reply that comes later, non-blocking socket\n";
 class Net_SMTP_Nonblocking extends Net_SMTP
@@ -70,7 +111,19 @@ Connection closed in the middle of a reply
 Invalid response code received from server (-1)
 Connection closed in the middle of a line
 Invalid response code received from server (-1)
+Line that is not a reply
+Invalid response code received from server (-1)
+bool(true)
 Line of several reads that does not end within the timeout
 Invalid response code received from server (-1)
+Reply that comes after the timeout
+Invalid response code received from server (-1)
+bool(true)
+true
+true
+First reply of a group comes after the timeout
+true
+Invalid response code received from server (-1)
+bool(true)
 Reply that comes later, non-blocking socket
 true

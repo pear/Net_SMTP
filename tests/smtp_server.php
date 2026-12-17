@@ -7,7 +7,8 @@
  * lines joined by "\r\n"). A reply given as an array is sent as it is,
  * piece by piece 0.8 s apart, with no line end added. The server closes
  * the connection instead of replying if the reply is null, and after
- * replying, without reading a command, if the command is null.
+ * replying, without reading a command, if the command is null. A command
+ * of false stands for the client closing the connection.
  * After a positive reply to STARTTLS it switches to TLS. Any other command
  * is reported on stderr, which makes the test fail.
  */
@@ -38,6 +39,14 @@ fwrite($conn, "220 localhost ESMTP\r\n");
 foreach ($script as $step) {
     list($command, $reply) = $step;
 
+    if ($command === false) {
+        $line = fgets($conn);
+        if ($line !== false || !feof($conn)) {
+            fwrite(STDERR, sprintf("smtp_server: expected a closed connection, got %s\n",
+                $line === false ? 'nothing' : '"' . rtrim($line, "\r\n") . '"'));
+        }
+        break;
+    }
     if ($command !== null) {
         $line = fgets($conn);
         if ($line === false || rtrim($line, "\r\n") !== $command) {

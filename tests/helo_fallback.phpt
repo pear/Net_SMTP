@@ -27,9 +27,9 @@ $smtp->disconnect();
 echo "No reply to EHLO\n";
 $smtp = smtp_server_start(array(
     array('EHLO localhost', array()),
+    array(false, null),
 ), false, 1);
 echo smtp_result($smtp->connect()), "\n";
-$smtp->disconnect();
 
 --EXPECT--
 true
